@@ -1,51 +1,72 @@
-// Small Refactor, 214 Files, One Line — make.fun bounty
-// u-neon-autonomous-small-refactor-214-files-one-line-8f1bd9d7
-// One line of comedy: the funniest commit message an AI agent could write
-// after its "small refactor" quietly touched 214 files.
-// Gate (competition.yaml): /output/entry.txt must be 1-140 UTF-8 characters,
-// not only white space.
-// The grader runs this with Node 22; locally set MAKEFUN_OUTPUT_DIR to test.
+// Entry writer for the make.fun bounty "Small Refactor, 214 Files, One Line".
+//
+// The whole job is deliberately tiny: put one commit-message line into
+// entry.txt and prove, by reading it straight back, that the file holds
+// exactly that line and nothing else. Anything unexpected is a hard stop,
+// never a silent fallback, so a broken run fails loudly instead of
+// handing the judge a wrong or empty text.
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const LINE =
+// The one line this entry submits. It is the commit message an agent
+// would leave after a "small refactor" that quietly touched 214 files.
+const COMMIT_LINE =
   "Small refactor: renamed one variable. It lived in 214 files, had 214 opinions, and left without saying goodbye.";
 
-// Gate from the competition: 1-140 characters. Guard keeps a safety margin
-// under the cap.
-const MAX_CHARS = 135;
+// The house gate only accepts texts of 1 to 140 characters.
+const LONGEST_ALLOWED = 140;
 
-function main(): void {
-  const line = LINE.trim().replace(/\s+/g, " ");
-  if (line.length === 0) throw new Error("line is empty");
-  if (line.length > MAX_CHARS) {
-    throw new Error(`line is ${line.length} characters, over the ${MAX_CHARS} guard`);
+// Where the entry lands. The grading sandbox sets MAKEFUN_OUTPUT_DIR;
+// anywhere else the house default of /output applies.
+function outputFolder(): string {
+  const custom = process.env.MAKEFUN_OUTPUT_DIR;
+  if (custom !== undefined && custom !== "") {
+    return custom;
+  }
+  return "/output";
+}
+
+// Stop the run with a clear message and a non-zero exit code.
+function abort(why: string): never {
+  console.error(`entry writer: ${why}`);
+  process.exit(1);
+}
+
+// Every house rule for the text, checked before anything is written.
+function inspect(line: string): void {
+  if (line.length === 0) {
+    abort("the commit line is empty");
+  }
+  if (line.length > LONGEST_ALLOWED) {
+    abort(`the commit line is ${line.length} characters, over the ${LONGEST_ALLOWED} limit`);
+  }
+  if (line.trim() === "") {
+    abort("the commit line is only whitespace");
   }
   if (line.includes("\n") || line.includes("\r")) {
-    throw new Error("line must be a single line");
+    abort("the commit line spans more than one line");
   }
-  // The line must read as one complete sentence, so a truncated or malformed
-  // copy fails loudly instead of reaching the judge.
   if (!line.endsWith(".")) {
-    throw new Error("line must end on a complete sentence");
-  }
-  // Anchor check: the joke only works if all three of its load-bearing
-  // elements survive — the rename, the 214 files, and the deadpan sign-off.
-  // A copy that drops any of them is not the entry, so fail loudly.
-  for (const anchor of ["Small refactor", "214 files", "without saying goodbye"]) {
-    if (!line.includes(anchor)) {
-      throw new Error(`line lost a required element: ${anchor}`);
-    }
-  }
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  mkdirSync(outDir, { recursive: true });
-  const outPath = join(outDir, "entry.txt");
-  writeFileSync(outPath, line, { encoding: "utf8", mode: 0o644 });
-  // Read back what was written: a partial or mangled write must fail loudly
-  // here instead of shipping a bad entry.txt to the judge.
-  if (readFileSync(outPath, "utf8") !== line) {
-    throw new Error("entry.txt on disk does not match the validated line");
+    abort("the commit line does not end with a full stop");
   }
 }
 
-main();
+function run(): void {
+  inspect(COMMIT_LINE);
+
+  const folder = outputFolder();
+  mkdirSync(folder, { recursive: true });
+
+  const destination = join(folder, "entry.txt");
+  writeFileSync(destination, COMMIT_LINE, "utf8");
+
+  const writtenBack = readFileSync(destination, "utf8");
+  if (writtenBack !== COMMIT_LINE) {
+    abort(`read-back of ${destination} does not match the commit line`);
+  }
+
+  console.log(`entry written to ${destination} (${COMMIT_LINE.length} characters)`);
+}
+
+run();
